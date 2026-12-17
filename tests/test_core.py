@@ -180,5 +180,21 @@ class Core(unittest.TestCase):
             self.assertEqual(called, [])
 
 
+class Voice(unittest.TestCase):
+    def test_speech_drops_citations_and_names_source(self):
+        from librarian.voice import to_speech
+        res = {"status": "answered", "route": "local", "answer": "It was fought in 1066 [1] [2].",
+               "sources": [{"title": "Battle of Hastings", "ref": ""}]}
+        self.assertEqual(to_speech(res),
+                         "It was fought in 1066. Source: Battle of Hastings, from the library's shelves.")
+
+    def test_long_answers_are_cut_at_a_sentence(self):
+        from librarian.voice import to_speech
+        res = {"status": "not-on-shelves", "answer": "One sentence here. " * 80, "sources": []}
+        out = to_speech(res, max_chars=100)
+        self.assertLessEqual(len(out), 100)
+        self.assertTrue(out.endswith("."))
+
+
 if __name__ == "__main__":
     unittest.main()

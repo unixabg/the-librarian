@@ -55,7 +55,8 @@ librarian/        the core (Python standard library only)
   schemes/        optional reference schemes (bible.py is an example)
   provenance.py   the provenance header
   files.py        to-review, runner queue, anonymous counters
-  server.py       web page and JSON API
+  server.py       web page, JSON API, voice and OpenAI-compatible endpoints
+  voice.py        spoken-style answers (no citation numbers, one sentence of trail)
 tools/            importers: any text/Markdown file; examples for Gutenberg books and the KJV
 eval/             end-to-end questions (general set + example collections); add your community's own
 tests/            unit tests (no model or network needed)
@@ -77,6 +78,7 @@ Use `-np 1` with llama-server on 4 GB machines; the default of several parallel 
 
 ## Integrating with other front ends
 
-`POST /api/ask` is the whole contract. A front end such as local-library can call it, or the core's
+`POST /api/ask` is the main contract; `GET /api/speak` and the OpenAI-compatible `/v1/chat/completions`
+serve voice and chat front ends (see INTEGRATIONS.md). A front end such as local-library can call it, or the core's
 `Librarian.ask()` can be imported directly. The planned local-library integration replaces its
 tool-calling answer step with this search-first one, which is what small models need.

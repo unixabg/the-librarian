@@ -77,11 +77,20 @@ python3 -m librarian queue          # questions waiting for a connection
 python3 -m librarian run-queue      # answer them once online
 ```
 
-### API
+### API and other front ends
 
 `POST /api/ask` with `{"question": "...", "profile": "adult"}` returns the answer, numbered sources with
 review badges, the trail, and a status (`answered`, `not-on-shelves`, `refused`). `GET /api/status`
 reports what is connected.
+
+The Librarian can also be the brain behind other programs:
+
+- **Voice:** `GET /api/speak?q=...` returns a short spoken-style answer. With
+  [akin-assistant](https://github.com/unixabg/akin-assistant) it becomes a talking robot on a Chromebook
+  — no changes to akin needed.
+- **Any OpenAI-compatible client:** `POST /v1/chat/completions` (model `librarian`).
+
+Setup and notes: [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md).
 
 ## Your shelves
 

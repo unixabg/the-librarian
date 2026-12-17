@@ -111,6 +111,17 @@ class Shelf:
             out[k] = math.log((n + 1) / (df + 1)) + 1.0
         return out
 
+    def refs_in(self, question, limit=20):
+        """Any stored reference that appears word for word in the question (5+ characters)."""
+        rows = self.db.execute(
+            "SELECT DISTINCT ref FROM refs WHERE length(ref) >= 5 AND instr(?, ref) > 0 "
+            "ORDER BY length(ref) DESC LIMIT ?", (question.lower(), limit)).fetchall()
+        found = []
+        for (r,) in rows:   # keep the longest match; drop refs contained in one already found
+            if not any(r in f for f in found):
+                found.append(r)
+        return self.by_ref(found)
+
     def search(self, question, limit=8):
         keys = keywords(question)
         if not keys:

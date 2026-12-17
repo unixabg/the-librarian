@@ -1,11 +1,13 @@
 # The Librarian
 
 **A small, trustworthy library assistant for places with poor or no internet.**
-It answers questions from your own shelves — Scripture, classic texts, Wikipedia, anything you add —
-runs on a 4 GB machine, and tells you where every answer came from.
+It answers questions from whatever you put on its shelves — an offline Wikipedia, health and farming
+guides, school materials, manuals, local records, religious texts, anything you have the right to keep —
+runs on a 4 GB machine, and tells you where every answer came from. It has no built-in subject: your
+collections decide what it knows.
 
 > Every answer shows its trail:
-> *From the local library · answered by local model · 2026-12-15 · Sources: Confessions, Book I, para. 1 (Reviewed by J. Smith)*
+> *From the local library · answered by local model · 2026-12-15 · Sources: Water Guide §2.1 (Reviewed by J. Smith, 2026-12-01)*
 
 When a connection is available it can also search the web (and, if you allow it, ask Claude),
 and it files what it learns for a person to review before it joins the shelves. When there is no
@@ -16,17 +18,20 @@ connection, it answers from what it has and saves the rest for later.
 ## Status
 
 Prototype (v0.1). Tested on a 2-core machine with Qwen3 1.7B: about 2.2 GB of memory for the model,
-answers in 5–35 seconds, exact Scripture quotations in under a second. See [Limitations](#limitations).
+answers in 2–30 seconds, exact quotations of referenced passages in under a second. Passes its general
+test set (encyclopedia questions, a how-to book, an unanswerable question) and an example collection
+of historical religious texts. See [Limitations](#limitations).
 
 ## Why it exists
 
-Small AI models that fit on cheap hardware make things up. Asked to quote Romans 8:28, one invented a
-verse; asked where Augustine wrote "our heart is restless", two models gave different wrong chapters.
-The Librarian fixes this with three rules:
+Small AI models that fit on cheap hardware make things up: in testing, one confidently invented a
+quotation and two others gave different wrong locations for a well-known passage. The Librarian fixes
+this with three rules:
 
 1. **Look it up, don't remember it.** Every answer is written from passages found on the shelves.
 2. **Check before showing.** Citations must point to real sources; quotations must appear word for word.
-   Exact references (like "Romans 8:28") are answered straight from the text, with no model involved.
+   When a question names a stored reference (a section, a clause, a verse), the text is quoted straight
+   from the shelf, with no model involved.
 3. **Show the trail.** Every answer says where it came from, who reviewed the source, and when.
 
 ## How it fits together
@@ -58,13 +63,15 @@ bash scripts/install-debian.sh        # builds llama.cpp, downloads the model an
 # open http://localhost:8000
 ```
 
-The installer downloads Qwen3 1.7B (~1.1 GB), a small Wikipedia selection (~300 MB), and imports the
-public-domain King James Bible and Augustine's *Confessions* as a sample shelf.
+The installer downloads Qwen3 1.7B (~1.1 GB) and a small Wikipedia selection (~300 MB), and imports one
+public-domain book (*The Elements of Style*) as a worked example of a shelf document. Choose another
+starting point with `SAMPLE_SHELF=none` (empty shelf) or `SAMPLE_SHELF=scripture` (an example collection
+of historical religious texts with Bible-reference parsing turned on).
 
 ### Command line
 
 ```bash
-python3 -m librarian ask "What does Psalm 23:1 say?"
+python3 -m librarian ask "When was the Battle of Hastings?"
 python3 -m librarian status
 python3 -m librarian queue          # questions waiting for a connection
 python3 -m librarian run-queue      # answer them once online
@@ -80,24 +87,34 @@ reports what is connected.
 
 Put Markdown files in `shelf/`. Each starts with a **provenance header**
 ([docs/PROVENANCE.md](docs/PROVENANCE.md)) and holds passages separated by blank lines; a passage may
-start with a reference in brackets:
+start with a reference in brackets, which people can then ask for by name:
 
 ```markdown
 ---
-title: Romans (King James Version)
-source: Project Gutenberg ebook #10
-license: Public domain (US)
+title: Safe Drinking Water Guide
+source: District health office, 2025
+license: Used with permission
 review_status: reviewed
 reviewed_by: J. Smith
-reviewed_on: 2026-12-15
-freshness: evergreen
+reviewed_on: 2026-12-01
+freshness: slow
+review_by: 2027-12-01
 ---
 
-[Rom.8.28] And we know that all things work together for good to them that love God...
+[Water Guide §2.1] Boil water at a rolling boil for at least one minute before drinking...
 ```
 
-Importers in `tools/` convert Project Gutenberg texts. Add Kiwix ZIM files (Wikipedia, Wikisource,
-Stack Exchange, medical references…) to `~/librarian/zim/`.
+Add any text or Markdown document with one command:
+
+```bash
+python3 tools/import_text.py guide.txt shelf/health/water-guide.md --title "Safe Drinking Water Guide" \
+    --source "District health office, 2025" --license "Used with permission" --refs "Water Guide"
+```
+
+Add Kiwix ZIM files (Wikipedia, Wiktionary, Wikisource, Stack Exchange, medical and how-to
+collections…) to `~/librarian/zim/`. Collections with their own citation style can add a small
+**reference scheme** (see `librarian/schemes/`; a Bible scheme is included as an example) so that,
+for example, "1 Cor 13:4-7" finds the stored verses.
 
 ## Configuration
 
@@ -111,6 +128,7 @@ Copy `librarian.example.json` to `librarian.json`. Highlights:
 | `claude_daily_limit` | `20` | Spending guard |
 | `profiles` | adult / child / private | `child` and `private` never go online |
 | `blocked_phrases` | `[]` | Questions containing these are refused |
+| `reference_schemes` | `[]` | Optional citation parsers for special collections, e.g. `["bible"]` |
 
 ## Privacy
 
@@ -120,9 +138,9 @@ keeps anonymous counts only.
 
 ## Limitations
 
-- A 1.7B model is a careful reader, not a deep thinker. It sometimes refuses answerable questions,
-  and it struggles with "is there a verse that says X?" questions (it may say the sources don't answer
-  when they show the saying isn't Scripture). Claude escalation handles these when online.
+- A 1.7B model is a careful reader, not a deep thinker. It sometimes refuses answerable questions, and
+  it struggles with "does X exist?" questions whose honest answer is "no" (it tends to say the sources
+  don't answer). Claude escalation handles these when online.
 - Retrieval is keyword-based. It works well for names and topics, less well for questions phrased very
   differently from the source text.
 - Review status is only as good as your reviewers. "Reviewed" means a person checked the source text,
@@ -141,7 +159,7 @@ keeps anonymous counts only.
 
 [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT), [kiwix-tools](https://github.com/kiwix/kiwix-tools)
 (GPL-3.0, used as a separate service), [ddgs](https://github.com/deedy5/ddgs) (MIT, optional),
-[Qwen3](https://huggingface.co/Qwen) models, Project Gutenberg texts, Wikipedia via Kiwix (CC BY-SA).
+[Qwen3](https://huggingface.co/Qwen) models; sample content from Project Gutenberg and Wikipedia via Kiwix (CC BY-SA).
 Ideas borrowed (not code) from kiwix-rag, Loki/OpenFactVerification, LOCKSS and Kolibri.
 
 ## License

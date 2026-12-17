@@ -1,7 +1,6 @@
-"""Bible reference parsing: turns "Romans 8:28" or "1 Cor 13:4-7" into OSIS refs like "Rom.8.28".
-
-Exact references let the Librarian quote Scripture straight from the shelf instead of
-asking the model to remember it, which is where small models make things up.
+"""Reference scheme for the Bible: turns "Romans 8:28" or "1 Cor 13:4-7" into OSIS ids like
+"Rom.8.28", matching how tools/import_kjv.py stores verses. An example of a reference scheme;
+other collections (laws, standards, manuals, encyclopedias) can add their own the same way.
 """
 import re
 
@@ -91,8 +90,16 @@ def osis_list(ref, max_verses=40):
 
 
 def human(osis):
-    """'Rom.8.28' -> 'Romans 8:28'."""
+    """'Rom.8.28' -> 'Romans 8:28'; None for ids that are not Bible verses."""
     parts = osis.split(".")
     if len(parts) == 3 and parts[0] in NAME:
         return f"{NAME[parts[0]]} {parts[1]}:{parts[2]}"
-    return osis
+    return None
+
+
+def find(question):
+    """Stored ids for every Bible reference in the question."""
+    out = []
+    for r in parse_refs(question):
+        out += osis_list(r)
+    return out

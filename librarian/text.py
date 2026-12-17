@@ -35,14 +35,21 @@ def stem(w):
     return w
 
 
+def proper_words(question):
+    """Capitalised words that are not just the first word of a sentence: likely names."""
+    return {re.sub(r"'s$", "", w.lower()) for w in re.findall(r"(?<![.?!]\s)(?<!^)\b[A-Z][a-z]+", question)}
+
+
 def keywords(question):
-    """Content words of a question, stemmed and de-duplicated, in order."""
+    """Content words of a question, de-duplicated, in order. Ordinary words are stemmed;
+    capitalised words (names like 'Hastings') are kept whole so 'Hastings' never becomes 'hast'."""
+    proper = proper_words(question)
     seen, out = set(), []
     for w in words(question):
         w = w[:-2] if w.endswith("'s") else w.rstrip("'")
         if w in STOPWORDS or len(w) < 3 and not w.isdigit():
             continue
-        s = stem(w)
+        s = w if w in proper else stem(w)
         if s not in seen:
             seen.add(s)
             out.append(s)
@@ -55,7 +62,8 @@ def coverage(keys, text, weights=None):
     if not keys:
         return 0.0
     weights = weights or {}
-    present = {stem(w) for w in words(text)}
+    ws = words(text)
+    present = set(ws) | {stem(w) for w in ws}
     total = sum(weights.get(k, 1.0) for k in keys)
     return sum(weights.get(k, 1.0) for k in keys if k in present) / total
 

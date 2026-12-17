@@ -4,12 +4,12 @@ import re
 import threading
 import time
 
-from . import provenance, refs, verify, web
+from . import provenance, schemes, verify, web
 from .files import Files
 from .kiwix import Kiwix
 from .models import NOT_FOUND, Claude, Local
 from .shelf import Shelf
-from .text import Passage, coverage, focus, keywords
+from .text import Passage, coverage, focus, keywords, proper_words
 
 QUOTE_INTENT = re.compile(r"\b(quote|text of|what does .* say|read me|recite|word for word|exact words)\b", re.I)
 QUOTED = re.compile(r"[\"'\u2018\u201c]([^\"'\u2019\u201d]{8,})[\"'\u2019\u201d]")
@@ -24,29 +24,37 @@ class Librarian:
         self.local = Local(cfg)
         self.claude = Claude(cfg)
         self.files = Files(cfg["var_dir"])
+        self.schemes = schemes.load(cfg.get("reference_schemes", []))
         self.model_lock = threading.Lock()   # small machines answer one question at a time
         self.shelf.refresh()
 
     # ------------------------------------------------------------------ retrieval
     @staticmethod
     def _exact_bonus(question, p):
-        """Passages containing a phrase the user put in quotation marks go to the top."""
+        """Passages containing a phrase the user put in quotation marks go to the top, and
+        passages from an article whose title the question names (e.g. 'Battle of Hastings') rise."""
         from .text import normalize
         hay = normalize(p.title + " " + p.text)
-        return sum(1.0 for q in QUOTED.findall(question) if normalize(q) in hay)
+        bonus = sum(1.0 for q in QUOTED.findall(question) if normalize(q) in hay)
+        title = normalize(p.title)
+        if len(title) > 4 and title in normalize(question):
+            bonus += 0.5
+        return bonus
 
     def _phrases(self, question, keys):
         found = [m.group(0).strip() for m in PHRASE.finditer(question)]
-        found = [p for p in found if len(p) > 3 and p.split()[0].lower() not in ("what", "which", "who", "how", "in", "quote", "explain", "the")]
+        skip = {"what", "which", "who", "whom", "whose", "how", "when", "where", "why", "is", "was", "were",
+                "are", "do", "does", "did", "can", "could", "should", "in", "quote", "explain", "the", "tell"}
+        found = [p for p in found if len(p) > 3 and p.split()[0].lower() not in skip]
         if keys:
             found.append(" ".join(keys[:6]))
         return list(dict.fromkeys(found))[:4]
 
     def retrieve_local(self, question, profile):
         keys = keywords(question)
-        exact = []
-        for r in refs.parse_refs(question):
-            exact += self.shelf.by_ref(refs.osis_list(r))
+        exact = self.shelf.refs_in(question)
+        for scheme in self.schemes:
+            exact += [p for p in self.shelf.by_ref(scheme.find(question)) if p.ref not in {e.ref for e in exact}]
         cands = list(self.shelf.search(question))
         books = profile.get("books") or self.kiwix.books()
         seen_links = set()
@@ -56,11 +64,13 @@ class Librarian:
                 links += self.kiwix.suggest(phrase, book, n=2)
             links += self.kiwix.search(" ".join(keys[:6]), book, n=3)
             for title, link in links:
-                if link in seen_links or len(seen_links) >= 8:
+                if link in seen_links or len(seen_links) >= 12:
                     continue
                 seen_links.add(link)
                 cands += self.kiwix.passages(title, link)
         self._weights = self.shelf.weights(keys)
+        for name in proper_words(question) & set(keys):   # names are rare by nature, whatever the stemmer says
+            self._weights[name] = max(self._weights.get(name, 1.0), 6.0)
         for p in cands:
             p.score = coverage(keys, p.title + " " + p.ref + " " + p.text, self._weights)
             p.rank = p.score + 0.5 * (focus(keys, p.text, self._weights) - coverage(keys, p.text, self._weights)) \
@@ -68,12 +78,15 @@ class Librarian:
         cands.sort(key=lambda p: (p.rank, p.origin == "shelf"), reverse=True)
         top = cands[0].rank if cands else 0
         cands = [p for p in cands if p.rank >= 0.6 * top]   # drop weak matches that only add noise
-        picked, texts = [], set()
+        picked, texts, per_title = [], set(), {}
         for p in exact + cands:
             key = p.text[:120]
             if key in texts:
                 continue
+            if p not in exact and per_title.get(p.title, 0) >= 3:   # keep sources varied
+                continue
             texts.add(key)
+            per_title[p.title] = per_title.get(p.title, 0) + 1
             picked.append(p)
             if len(picked) >= max(self.cfg["max_passages"], len(exact)):
                 break
@@ -130,8 +143,10 @@ class Librarian:
         if exact and (QUOTE_INTENT.search(question) or len(keywords(question)) <= 3):
             cites = " ".join(f"[{i}]" for i in range(1, len(exact) + 1))
             text = " ".join(p.text for p in exact)
-            res["answer"] = f"{refs.human(exact[0].ref)}{'–' + exact[-1].ref.split('.')[-1] if len(exact) > 1 else ''} " \
-                            f"({exact[0].title}): “{text}” {cites}"
+            first = schemes.human(self.schemes, exact[0].ref)
+            last = schemes.human(self.schemes, exact[-1].ref)
+            span = first if len(exact) == 1 else f"{first} to {last}"
+            res["answer"] = f"{span} ({exact[0].title}): “{text}” {cites}"
             self.files.bump("answered:shelf-exact")
             return self._finish(res, t0, status="answered", route="local", engine="shelf (exact text)",
                                 used=list(enumerate(exact, 1)))
@@ -217,8 +232,7 @@ class Librarian:
         res["seconds"] = round(time.time() - t0, 1)
         return res
 
-    @staticmethod
-    def _source(n, p: Passage):
+    def _source(self, n, p: Passage):
         m = p.meta or {}
         status = m.get("review_status", "unreviewed")
         if p.origin == "shelf":
@@ -229,7 +243,7 @@ class Librarian:
                 badge += f" by {m['reviewed_by']}" + (f", {m['reviewed_on']}" if m.get("reviewed_on") else "")
         else:
             badge = "External source, not reviewed here"
-        return {"n": n, "title": p.title, "ref": refs.human(p.ref) if p.ref else "", "origin": p.origin,
+        return {"n": n, "title": p.title, "ref": schemes.human(self.schemes, p.ref) if p.ref else "", "origin": p.origin,
                 "url": p.url, "source": m.get("source", ""), "license": m.get("license", ""),
                 "status": status, "badge": badge, "excerpt": p.text[:300]}
 

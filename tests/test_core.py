@@ -4,7 +4,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from librarian import config, provenance, refs, verify
+from librarian import config, provenance, verify
+from librarian.schemes import bible as refs
 from librarian.core import Librarian
 from librarian.text import Passage, coverage, keywords
 
@@ -60,6 +61,36 @@ class Refs(unittest.TestCase):
         self.assertEqual(refs.human("Rom.8.28"), "Romans 8:28")
 
 
+GENERIC_DOC = """---
+title: Water Guide
+source: District health office
+license: Used with permission
+review_status: unreviewed
+freshness: slow
+---
+
+[Water Guide §2.1] Boil water at a rolling boil for at least one minute before drinking.
+"""
+
+
+class Generic(unittest.TestCase):
+    def test_any_collection_reference_is_found_without_a_scheme(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            lib = make_librarian(tmp)
+            Path(lib.cfg["shelf_dir"], "water.md").write_text(GENERIC_DOC)
+            lib.local = FakeEngine("SHOULD NOT BE CALLED")
+            r = lib.ask("Quote Water Guide §2.1")
+            self.assertIn("rolling boil", r["answer"])
+            self.assertEqual(lib.local.calls, 0)
+            self.assertIn("Not yet reviewed", r["trail"])
+
+    def test_bible_scheme_is_optional(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            lib = make_librarian(tmp)          # no schemes enabled
+            lib.local = FakeEngine("NOT_IN_SOURCES")
+            self.assertNotEqual(lib.ask("Quote Romans 8:28")["engine"], "shelf (exact text)")
+
+
 class Verify(unittest.TestCase):
     P = [Passage("our heart is restless, until it repose in Thee.", "Confessions")]
 
@@ -97,7 +128,7 @@ class Text(unittest.TestCase):
 class Core(unittest.TestCase):
     def test_exact_quote_comes_from_shelf_not_model(self):
         with tempfile.TemporaryDirectory() as tmp:
-            lib = make_librarian(tmp)
+            lib = make_librarian(tmp, reference_schemes=["bible"])
             lib.local = FakeEngine("SHOULD NOT BE CALLED")
             r = lib.ask("Quote Romans 8:28 exactly")
             self.assertEqual(r["status"], "answered")

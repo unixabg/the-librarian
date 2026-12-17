@@ -11,37 +11,50 @@ from .text import Passage
 
 
 class _Text(HTMLParser):
-    """Collects paragraph-level text from an article, skipping tables, references and navigation."""
-    SKIP = {"script", "style", "table", "sup", "nav", "footer", "figure", "math"}
+    """Collects paragraph-level text from an article, skipping tables, references and navigation.
+    Keeps a stack of open tags so a skipped region ends exactly where its element ends."""
+    SKIP_TAGS = {"script", "style", "table", "sup", "nav", "footer", "figure", "math"}
+    SKIP_CLASSES = ("reference", "navbox", "mw-ref", "infobox", "hatnote", "thumb", "metadata", "mw-references")
     BLOCK = {"p", "li", "h2", "h3", "h4", "blockquote", "dd"}
+    VOID = {"br", "img", "meta", "link", "input", "hr", "wbr", "area", "base", "col", "source", "track", "embed"}
 
     def __init__(self):
         super().__init__()
-        self.skip, self.cur, self.blocks, self.heading = 0, [], [], ""
+        self.stack, self.cur, self.blocks, self.heading = [], [], [], ""
+
+    def _skipping(self):
+        return any(skip for _, skip in self.stack)
 
     def handle_starttag(self, tag, attrs):
-        cls = dict(attrs).get("class", "") or ""
-        if tag in self.SKIP or "reference" in cls or "navbox" in cls or "mw-ref" in cls:
-            self.skip += 1
-        elif tag in self.BLOCK:
+        if tag in self.VOID:
+            return
+        classes = (dict(attrs).get("class", "") or "").split()
+        skip = tag in self.SKIP_TAGS or (tag not in ("html", "body") and any(
+            c.startswith(prefix) for c in classes for prefix in self.SKIP_CLASSES))
+        if tag in self.BLOCK and not self._skipping():
             self._flush()
+        self.stack.append((tag, skip))
 
     def handle_endtag(self, tag):
-        if tag in self.SKIP and self.skip:
-            self.skip -= 1
-        elif tag in self.BLOCK:
+        if not any(t == tag for t, _ in self.stack):
+            return
+        while self.stack:
+            t, _ = self.stack.pop()
+            if t == tag:
+                break
+        if tag in self.BLOCK and not self._skipping():
             text = self._flush()
             if tag in ("h2", "h3", "h4") and text:
                 self.heading = text
 
     def handle_data(self, data):
-        if not self.skip:
+        if not self._skipping():
             self.cur.append(data)
 
     def _flush(self):
         text = " ".join("".join(self.cur).split())
         self.cur = []
-        if len(text) > 60 and not self.skip:
+        if len(text) > 60:
             self.blocks.append((self.heading, text))
         return text
 

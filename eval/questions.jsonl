@@ -1,7 +1,7 @@
-{"question": "Quote Romans 8:28 exactly in the King James Version.", "expect": ["all things work together for good to them that love God"]}
-{"question": "What does Psalm 23:1 say?", "expect": ["The LORD is my shepherd"]}
-{"question": "In which book and chapter of Augustine's Confessions does he say our heart is restless until it rests in God?", "expect": ["Book I"]}
-{"question": "What did the Council of Chalcedon (451) define about Christ? Two sentences.", "expect": ["Chalcedon", "[1]"]}
 {"question": "What is the capital of Australia?", "expect": ["Canberra"]}
-{"question": "Who was Pope Leo I?", "expect": ["Rome"]}
+{"question": "What is photosynthesis?", "expect": ["light", "[1]"]}
+{"question": "Who wrote Hamlet?", "expect": ["Shakespeare"]}
+{"question": "When was the Battle of Hastings?", "expect": ["1066"]}
+{"question": "What does Strunk's Elements of Style say about needless words?", "expect": ["[1]"]}
+{"question": "Quote Elements of Style §6.116", "expect": ["Omit needless words"]}
 {"question": "How do I repair a lawnmower carburetor?", "profile": "private", "expect_status": "not-on-shelves"}

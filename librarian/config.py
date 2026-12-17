@@ -11,12 +11,14 @@ DEFAULTS = {
     # Folders
     "shelf_dir": "shelf",         # your own collections (Markdown with a provenance header)
     "var_dir": "var",             # index, to-review, runner queue, counters
+    # Optional citation parsers for special collections, e.g. ["bible"]. See librarian/schemes/.
+    "reference_schemes": [],
     # Answering
     "max_passages": 5,
     "passage_chars": 900,
     "strong_coverage": 0.6,       # share of question keywords a passage must contain to answer locally
     "max_tokens": 400,
-    "temperature": 0.1,
+    "temperature": 0.0,           # deterministic: the same question gets the same answer
     "no_think": True,             # Qwen3: skip the slow "thinking" phase
     # Online behaviour: "auto" (use it when reachable), "never", or "always"
     "online_mode": "auto",

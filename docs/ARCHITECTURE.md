@@ -19,9 +19,11 @@ imported into it (which also keeps licensing simple).
 
 1. **Policy.** The profile decides which books may be searched and whether the internet may be used.
    Blocked phrases are refused.
-2. **Exact references.** If the question names a reference (e.g. "Romans 8:28", "Psalm 23") and the
-   shelf holds it, a quotation request is answered with the stored text directly. No model is involved,
-   so the quotation cannot be wrong.
+2. **Exact references.** If the question names a reference stored on the shelf (e.g. "Water Guide
+   §2.1", "Article 12", "Confessions, Book I, para. 1"), a quotation request is answered with the stored
+   text directly. No model is involved, so the quotation cannot be wrong. Optional *reference schemes*
+   (`librarian/schemes/`) teach the core extra citation styles; the included Bible scheme turns
+   "1 Cor 13:4-7" into the stored verse ids.
 3. **Retrieve.** The core searches the shelf (SQLite full-text search) and every allowed Kiwix book
    (title suggestions for names, plus full-text search), then scores each paragraph by how many of the
    question's keywords it contains, weighting rare words more and rewarding keywords that sit together
@@ -50,11 +52,12 @@ librarian/        the core (Python standard library only)
   models.py       local model and Claude clients, the shared prompt
   verify.py       citation and quotation checks
   web.py          online detection, live Wikipedia, ddgs / SearXNG
+  schemes/        optional reference schemes (bible.py is an example)
   provenance.py   the provenance header
   files.py        to-review, runner queue, anonymous counters
   server.py       web page and JSON API
-tools/            importers (Project Gutenberg KJV, Gutenberg books)
-eval/             end-to-end questions for your own community
+tools/            importers: any text/Markdown file; examples for Gutenberg books and the KJV
+eval/             end-to-end questions (general set + example collections); add your community's own
 tests/            unit tests (no model or network needed)
 shelf/            your documents (not in git by default)
 var/              index, to-review, runner-queue, counters (not in git)

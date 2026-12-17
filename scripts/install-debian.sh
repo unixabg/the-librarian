@@ -9,7 +9,10 @@
 # Options (environment variables):
 #   LIBRARIAN_HOME=~/librarian   where models, ZIM files and the build go
 #   WITH_WIKIPEDIA=1             download a small Wikipedia selection (~300 MB); 0 to skip
-#   WITH_SAMPLE_SHELF=1          import the public-domain KJV Bible and Augustine's Confessions
+#   SAMPLE_SHELF=general         sample documents for the shelf:
+#                                  general   - The Elements of Style (public domain) as a worked example
+#                                  scripture - the KJV Bible and Augustine's Confessions (enables Bible references)
+#                                  none      - start with an empty shelf
 #   SKIP_APT=1                   don't install system packages (already installed)
 set -euo pipefail
 
@@ -54,16 +57,26 @@ python3 -m venv "$HOME_DIR/venv"
 "$HOME_DIR/venv/bin/pip" install -q --upgrade pip >/dev/null
 "$HOME_DIR/venv/bin/pip" install -q ddgs >/dev/null || echo "  (ddgs not installed; web search will be off)"
 
-if [ "${WITH_SAMPLE_SHELF:-1}" = 1 ] && [ ! -d "$REPO/shelf/scripture/kjv" ]; then
-  say "Importing sample public-domain shelf (KJV Bible, Augustine's Confessions)"
-  tmp=$(mktemp -d)
+SAMPLE="${SAMPLE_SHELF:-general}"
+tmp=$(mktemp -d)
+if [ "$SAMPLE" = general ] && [ ! -e "$REPO/shelf/writing/elements-of-style.md" ]; then
+  say "Importing a sample document (The Elements of Style, public domain)"
+  curl -sL --fail -o "$tmp/eos.txt" https://www.gutenberg.org/cache/epub/37134/pg37134.txt
+  python3 "$REPO/tools/import_text.py" "$tmp/eos.txt" "$REPO/shelf/writing/elements-of-style.md" \
+      --title "The Elements of Style (Strunk, 1918)" --source "Project Gutenberg ebook #37134" \
+      --source-url https://www.gutenberg.org/ebooks/37134 --license "Public domain (US)" \
+      --freshness evergreen --refs "Elements of Style"
+elif [ "$SAMPLE" = scripture ] && [ ! -d "$REPO/shelf/scripture/kjv" ]; then
+  say "Importing sample texts (KJV Bible, Augustine's Confessions)"
   curl -sL --fail -o "$tmp/kjv.txt" https://www.gutenberg.org/cache/epub/10/pg10.txt
   curl -sL --fail -o "$tmp/confessions.txt" https://www.gutenberg.org/cache/epub/3296/pg3296.txt
   python3 "$REPO/tools/import_kjv.py" "$tmp/kjv.txt" "$REPO/shelf/scripture/kjv"
   python3 "$REPO/tools/import_gutenberg_book.py" "$tmp/confessions.txt" "$REPO/shelf/fathers/augustine-confessions.md" \
       --title "Confessions (Augustine, tr. E. B. Pusey)" --ref Confessions --ebook 3296
-  rm -rf "$tmp"
+  [ -e "$REPO/librarian.json" ] || echo '{"reference_schemes": ["bible"]}' > "$REPO/librarian.json"
 fi
+rm -rf "$tmp"
+mkdir -p "$REPO/shelf"
 
 say "Writing start script"
 cat > "$HOME_DIR/start.sh" <<EOF

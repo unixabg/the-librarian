@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Turn Project Gutenberg's King James Version (ebook #10, plain text) into shelf files,
+"""Example importer (one of many possible collections): Project Gutenberg's King James Version (ebook #10, plain text) into shelf files,
 one per book of the Bible, each verse tagged with its OSIS reference like [Rom.8.28].
 
     curl -L -o kjv.txt https://www.gutenberg.org/cache/epub/10/pg10.txt
@@ -13,7 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from librarian import provenance  # noqa: E402
-from librarian.refs import BOOKS  # noqa: E402
+from librarian.schemes.bible import BOOKS  # noqa: E402
 
 VERSE_SPLIT = re.compile(r"(?:^|\s)(\d+):(\d+)\s+")
 

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Librarian</title>
+<style>
+  :root { --ink:#1f2328; --muted:#59636e; --line:#d0d7de; --bg:#f6f8fa; --accent:#0b6e4f; }
+  body { font: 17px/1.55 system-ui, sans-serif; color: var(--ink); max-width: 760px; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
+  h1 { font-size: 1.6rem; margin: 0 0 .2rem; } .sub { color: var(--muted); margin: 0 0 1.2rem; }
+  form { display: flex; gap: .5rem; flex-wrap: wrap; }
+  textarea { flex: 1 1 100%; font: inherit; padding: .7rem; border: 1px solid var(--line); border-radius: 8px; min-height: 4.5rem; }
+  select, button { font: inherit; padding: .5rem .9rem; border-radius: 8px; border: 1px solid var(--line); background: #fff; }
+  button { background: var(--accent); color: #fff; border-color: var(--accent); cursor: pointer; }
+  button:disabled { opacity: .6; cursor: wait; }
+  .card { border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.1rem; margin-top: 1.2rem; }
+  .answer { white-space: pre-wrap; }
+  .trail { background: var(--bg); border-radius: 8px; padding: .5rem .7rem; font-size: .9rem; color: var(--muted); margin-top: .8rem; }
+  .src { font-size: .92rem; border-top: 1px solid var(--line); padding-top: .5rem; margin-top: .5rem; }
+  .badge { display: inline-block; font-size: .78rem; padding: .05rem .45rem; border-radius: 99px; background: #eaeef2; margin-left: .3rem; }
+  .ok { background: #dafbe1; } .warn { background: #fff8c5; } .bad { background: #ffebe9; }
+  .excerpt { color: var(--muted); font-size: .88rem; }
+  .status { font-size: .85rem; color: var(--muted); margin-top: 1rem; }
+</style>
+</head>
+<body>
+<h1>The Librarian</h1>
+<p class="sub">Answers come from the library's shelves, with sources. Every answer says where it came from.</p>
+<form id="f">
+  <textarea id="q" placeholder="Ask a question…" required></textarea>
+  <select id="profile" aria-label="Profile"></select>
+  <button id="go">Ask</button>
+</form>
+<div id="out"></div>
+<p class="status" id="status"></p>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const cls = s => ({reviewed:"ok","peer-confirmed":"ok",disputed:"bad",expired:"warn",unreviewed:"warn"}[s] || "");
+fetch("/api/status").then(r => r.json()).then(s => {
+  s.profiles.forEach(p => $("profile").insertAdjacentHTML("beforeend", `<option>${esc(p)}</option>`));
+  $("status").textContent = `Shelf: ${s.shelf_documents} documents · Kiwix books: ${s.kiwix_books.length} · ` +
+    `Local model: ${s.local_model ? "ready" : "not reachable"} · Claude: ${s.claude_enabled ? "on" : "off"} · ` +
+    `Questions waiting for a connection: ${s.queued_questions}`;
+});
+$("f").onsubmit = async e => {
+  e.preventDefault();
+  $("go").disabled = true; $("go").textContent = "Looking it up…";
+  try {
+    const r = await fetch("/api/ask", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({question: $("q").value, profile: $("profile").value})});
+    const a = await r.json();
+    if (a.error) throw new Error(a.error);
+    const list = (a.sources.length ? a.sources : (a.closest || [])).map(s =>
+      `<div class="src">[${s.n}] <b>${esc(s.title)}</b> ${esc(s.ref)}
+        <span class="badge ${cls(s.status)}">${esc(s.badge || s.status)}</span>
+        ${s.url ? ` · <a href="${esc(s.url)}" target="_blank" rel="noopener">open</a>` : ""}
+        <div class="excerpt">${esc(s.excerpt)}…</div></div>`).join("");
+    $("out").insertAdjacentHTML("afterbegin", `<div class="card">
+      <div><b>${esc(a.question)}</b></div>
+      <div class="answer">${esc(a.answer)}</div>
+      <div class="trail">${esc(a.trail)} · ${a.seconds}s</div>
+      ${a.warnings.length ? `<div class="trail">Checks: ${esc(a.warnings.join("; "))}</div>` : ""}
+      ${a.closest && !a.sources.length ? "<div class='src'><i>Closest things on the shelves:</i></div>" : ""}
+      ${list}</div>`);
+  } catch (err) {
+    $("out").insertAdjacentHTML("afterbegin", `<div class="card bad">Something went wrong: ${esc(err.message)}</div>`);
+  } finally { $("go").disabled = false; $("go").textContent = "Ask"; }
+};
+</script>
+</body>
+</html>

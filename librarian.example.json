@@ -1,0 +1,22 @@
+{
+  "llama_url": "http://127.0.0.1:8080",
+  "kiwix_url": "http://127.0.0.1:8090",
+  "shelf_dir": "shelf",
+  "var_dir": "var",
+  "online_mode": "auto",
+  "web_search": "ddgs",
+  "safesearch": "on",
+  "claude_enabled": false,
+  "claude_model": "claude-haiku-5-5",
+  "claude_daily_limit": 20,
+  "claude_first": false,
+  "blocked_phrases": [],
+  "profiles": {
+    "adult":   {"web": true,  "claude": true,  "books": null},
+    "child":   {"web": false, "claude": false, "books": null},
+    "private": {"web": false, "claude": false, "books": null}
+  },
+  "default_profile": "adult",
+  "host": "127.0.0.1",
+  "port": 8000
+}

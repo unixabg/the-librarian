@@ -29,15 +29,17 @@ face: wake word, listening, speech, and an animated robot. No changes to akin ar
    - **Custom URL** (recommended)
      Request URL: `http://LIBRARIAN-IP:8001/api/speak?q={query}`
      Answer field: `answer`
+     Source field: `trail` (akin 2.10.0 or later; shows the full trail under each answer)
      Add `&profile=child` (or `private`) to the URL to keep that robot fully offline and on approved shelves.
    - **Local AI**
-     Address: `http://LIBRARIAN-IP:8001` — leave the model blank.
+     Address: `http://LIBRARIAN-IP:8001` — leave the model blank. Akin 2.10.0 and later show the
+     trail under each answer automatically.
 
 Akin then speaks answers such as:
 
 > "The Battle of Hastings took place on 14 October 1066. Source: Battle of Hastings, from the library's shelves."
 
-Tested with akin-assistant 2.9.0 in Chromium, using both providers.
+Tested in Chromium with akin-assistant 2.9.0 and 2.10.0, using both providers.
 
 Notes
 - **HTTPS.** Browsers only allow the microphone on `https://` pages or `localhost`, and an `https://`
@@ -47,8 +49,9 @@ Notes
   talk over HTTP, so neither changes the other's licence. Copying code between them would.
 - **Privacy.** Akin's camera snapshots and conversation logs stay with akin-server; the Librarian only
   receives the question text. Questions the Librarian couldn't answer offline go to its runner queue.
-- **Source label.** Akin labels Custom URL answers "source: Custom service"; the real source is in the
-  spoken sentence. A small akin change could read the `trail` field and show it instead.
+- **Source label.** Before akin 2.10.0, answers are labelled "source: Custom service" or "Local AI";
+  the real source is still in the spoken sentence. From 2.10.0 the trail is shown under each answer
+  and saved in akin's conversation log.
 
 ## Other OpenAI-compatible clients
 

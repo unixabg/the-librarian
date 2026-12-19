@@ -30,9 +30,9 @@ avail_gb=$(df -Pk "$HOME_DIR" | awk 'NR==2{print int($4/1024/1024)}')
 [ "$avail_gb" -ge 4 ] || { echo "Need about 4 GB free disk space in $HOME_DIR (have ${avail_gb} GB)."; exit 1; }
 
 if [ "${SKIP_APT:-0}" != 1 ]; then
-  say "Installing system packages (python3, kiwix-tools, build tools)"
+  say "Installing system packages (python3, kiwix-tools, build tools, OpenSSL headers)"
   sudo apt-get update -qq
-  sudo apt-get install -y -qq python3 python3-venv kiwix-tools build-essential cmake git curl
+  sudo apt-get install -y -qq python3 python3-venv kiwix-tools build-essential cmake git curl libssl-dev
 fi
 
 say "Building llama.cpp (15-40 minutes on a small machine; keep it plugged in)"

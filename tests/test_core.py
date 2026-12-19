@@ -48,6 +48,13 @@ def make_librarian(tmp, **overrides):
     return Librarian(cfg)
 
 
+class ExampleConfig(unittest.TestCase):
+    def test_example_lists_every_setting(self):
+        example = json.loads((Path(__file__).parent.parent / "librarian.example.json").read_text())
+        self.assertEqual(list(example), list(config.DEFAULTS))
+        self.assertEqual(example, config.DEFAULTS)
+
+
 class Refs(unittest.TestCase):
     def test_parse(self):
         self.assertEqual(refs.parse_refs("Quote Romans 8:28 please"), [("Rom", 8, 28, 28)])

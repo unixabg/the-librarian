@@ -145,11 +145,16 @@ for example, "1 Cor 13:4-7" finds the stored verses.
 
 ## Configuration
 
-Copy `librarian.example.json` to `librarian.json`. Highlights:
+Put the settings you want to change in `librarian.json` in this folder; anything left out keeps its
+default. `librarian.example.json` lists every setting with its default, and `librarian/config.py`
+explains each one. Any setting can also be given as an environment variable, such as
+`LIBRARIAN_MAX_PASSAGES=8`. Restart the Librarian after changing them. Highlights:
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `online_mode` | `auto` | `auto` uses the internet when reachable; `never` keeps everything local |
+| `max_passages` | `5` | Passages the model reads per question; a GPU can take 8 or more |
+| `passage_chars` | `900` | Length of each passage in characters; with a GPU, 1200 works well |
+| `online_mode` | `auto` | `auto` uses the internet when reachable; `never` keeps everything local; `always` skips the check |
 | `web_search` | `ddgs` | `ddgs`, `searxng` (set `searxng_url`) or `none`; safe search is on |
 | `claude_enabled` | `false` | Let Claude answer when the local model can't (needs `ANTHROPIC_API_KEY`) |
 | `claude_daily_limit` | `20` | Spending guard |

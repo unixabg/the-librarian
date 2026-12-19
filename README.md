@@ -68,6 +68,24 @@ public-domain book (*The Elements of Style*) as a worked example of a shelf docu
 starting point with `SAMPLE_SHELF=none` (empty shelf) or `SAMPLE_SHELF=scripture` (an example collection
 of historical religious texts with Bible-reference parsing turned on).
 
+### Which machine?
+
+The model needs a CPU with AVX2 (Intel Core 4th generation / Haswell, 2013, or newer; most AMD Ryzen).
+Low-power chips without it, such as the Celeron N4000 series in many Chromebooks, can take over ten
+minutes per answer; use those as clients that open the Librarian on a faster machine
+(`start.sh --host 0.0.0.0 --port 8001`). The installer warns when the CPU lacks AVX2.
+
+With an NVIDIA graphics card (driver installed, `nvidia-smi` working), install with
+
+```bash
+GPU=cuda bash scripts/install-debian.sh
+```
+
+This builds llama.cpp with CUDA, uses the larger Qwen3 8B model (~5 GB; needs about 7 GB of graphics
+memory, so an 8 GB card such as an RTX 3060 or 3070) and answers in seconds. On Debian, the contrib and
+non-free sections must be enabled for the CUDA packages. Pick another model with `MODEL_SIZE=0.6B`,
+`1.7B`, `4B` or `8B`.
+
 ### Command line
 
 ```bash

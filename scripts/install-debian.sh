@@ -87,6 +87,9 @@ if [ ! -x "$BUILD/bin/llama-server" ]; then
     # 'native' compiles only for the card in this machine, which keeps the build short
     flags+=(-DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=native)
     command -v cuda-g++ >/dev/null && flags+=(-DCMAKE_CUDA_HOST_COMPILER=cuda-g++)
+    # nvcc 12.4 does not know the AMX builtins in GCC 13.3+ headers (Debian 13); llama.cpp's CUDA code
+    # never uses AMX, so skip that header when nvcc reads host code
+    flags+=(-DCMAKE_CUDA_FLAGS=-D_AMXTILEINTRIN_H_INCLUDED)
   fi
   cmake -S "$HOME_DIR/llama.cpp" -B "$BUILD" "${flags[@]}" >/dev/null
   cmake --build "$BUILD" -j"$jobs" --target llama-server >/dev/null

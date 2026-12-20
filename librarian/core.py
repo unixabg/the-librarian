@@ -3,13 +3,14 @@ answer, and how to label it. It stores no books and runs no model itself."""
 import re
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 from . import provenance, schemes, verify, web
 from .files import Files
 from .kiwix import Kiwix
 from .models import NOT_FOUND, Claude, Local
 from .shelf import Shelf
-from .text import Passage, coverage, focus, keywords, proper_words
+from .text import Passage, coverage, focus, keywords, proper_words, search_words
 
 QUOTE_INTENT = re.compile(r"\b(quote|text of|what does .* say|read me|recite|word for word|exact words)\b", re.I)
 QUOTED = re.compile(r"[\"'\u2018\u201c]([^\"'\u2019\u201d]{8,})[\"'\u2019\u201d]")
@@ -46,9 +47,42 @@ class Librarian:
         skip = {"what", "which", "who", "whom", "whose", "how", "when", "where", "why", "is", "was", "were",
                 "are", "do", "does", "did", "can", "could", "should", "in", "quote", "explain", "the", "tell"}
         found = [p for p in found if len(p) > 3 and p.split()[0].lower() not in skip]
-        if keys:
-            found.append(" ".join(keys[:6]))
+        plain = search_words(question)
+        if plain:
+            found.append(" ".join(plain[:6]))
         return list(dict.fromkeys(found))[:4]
+
+    def _kiwix_links(self, question, keys, books):
+        """Article links from every Kiwix book, best first, so no book crowds out another:
+        1. titles the question names (e.g. 'Ada Lovelace'), 2. other title matches, 3. full-text hits.
+        Within each tier the books take turns. Books are looked up in parallel."""
+        from .text import normalize
+        phrases, nq = self._phrases(question, keys), normalize(question)
+
+        def lookup(book):
+            sugg = []
+            for phrase in phrases:
+                sugg += self.kiwix.suggest(phrase, book, n=2)
+            return sugg, self.kiwix.search(" ".join(search_words(question)[:6]), book, n=3)
+
+        if not books:
+            return []
+        with ThreadPoolExecutor(max_workers=min(8, len(books))) as pool:
+            results = list(pool.map(lookup, books))
+        named, titles, full = [], [], []
+        for sugg, hits in results:
+            hit = [l for l in sugg if len(normalize(l[0])) > 3 and normalize(l[0]) in nq]
+            named.append(hit)
+            titles.append([l for l in sugg if l not in hit])
+            full.append(hits)
+        out, seen = [], set()
+        for tier in (named, titles, full):
+            for i in range(max((len(b) for b in tier), default=0)):
+                for per_book in tier:
+                    if i < len(per_book) and per_book[i][1] not in seen:
+                        seen.add(per_book[i][1])
+                        out.append(per_book[i])
+        return out[: self.cfg["kiwix_max_articles"]]
 
     def retrieve_local(self, question, profile):
         keys = keywords(question)
@@ -57,17 +91,11 @@ class Librarian:
             exact += [p for p in self.shelf.by_ref(scheme.find(question)) if p.ref not in {e.ref for e in exact}]
         cands = list(self.shelf.search(question))
         books = profile.get("books") or self.kiwix.books()
-        seen_links = set()
-        for book in books:
-            links = []
-            for phrase in self._phrases(question, keys):
-                links += self.kiwix.suggest(phrase, book, n=2)
-            links += self.kiwix.search(" ".join(keys[:6]), book, n=3)
-            for title, link in links:
-                if link in seen_links or len(seen_links) >= 12:
-                    continue
-                seen_links.add(link)
-                cands += self.kiwix.passages(title, link)
+        links = self._kiwix_links(question, keys, books)
+        if links:
+            with ThreadPoolExecutor(max_workers=8) as pool:
+                for found in pool.map(lambda tl: self.kiwix.passages(*tl), links):
+                    cands += found
         self._weights = self.shelf.weights(keys)
         for name in proper_words(question) & set(keys):   # names are rare by nature, whatever the stemmer says
             self._weights[name] = max(self._weights.get(name, 1.0), 6.0)
@@ -186,7 +214,7 @@ class Librarian:
                 else:
                     return self._finish(res, t0, status="error", answer=f"The local model is not reachable: {e}")
 
-        failed = NOT_FOUND in answer.upper() and len(answer) < 400 or "does not cite any source" in problems
+        failed = _failed(answer, problems)
         if failed and engine is self.local and is_online and self._claude_allowed(profile):
             # The small model could not answer from the sources; let Claude try with the same sources.
             with self.model_lock:
@@ -194,7 +222,7 @@ class Librarian:
                     answer, problems = self._run(self.claude, question, passages)
                     engine = self.claude
                     self.files.bump(f"claude:{time.strftime('%Y-%m-%d')}")
-                    failed = NOT_FOUND in answer.upper() and len(answer) < 400 or "does not cite any source" in problems
+                    failed = _failed(answer, problems)
                 except Exception as e:
                     res["warnings"].append(f"Claude unavailable ({e.__class__.__name__}).")
         if failed:
@@ -261,3 +289,11 @@ class Librarian:
         if res["route"] == "online":
             parts.append("Not yet reviewed by a person")
         return " · ".join(parts)
+
+
+def _failed(answer, problems):
+    """An answer fails when the model says the sources don't answer it or cites nothing. A citation
+    that still looks unsupported after the retry is shown as a warning instead, because the word
+    check cannot tell a paraphrase ('omit needless words' -> 'eliminate unnecessary words') from
+    an unrelated source."""
+    return NOT_FOUND in answer.upper() and len(answer) < 400 or "does not cite any source" in problems

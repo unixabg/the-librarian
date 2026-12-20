@@ -2,6 +2,7 @@
   "llama_url": "http://127.0.0.1:8080",
   "kiwix_url": "http://127.0.0.1:8090",
   "kiwix_books": [],
+  "kiwix_max_articles": 12,
   "shelf_dir": "shelf",
   "var_dir": "var",
   "reference_schemes": [],

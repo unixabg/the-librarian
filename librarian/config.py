@@ -8,6 +8,7 @@ DEFAULTS = {
     "llama_url": "http://127.0.0.1:8080",
     "kiwix_url": "http://127.0.0.1:8090",
     "kiwix_books": [],            # content names to search; empty = every book kiwix-serve offers
+    "kiwix_max_articles": 12,     # articles read per question, shared fairly across all books
     # Folders
     "shelf_dir": "shelf",         # your own collections (Markdown with a provenance header)
     "var_dir": "var",             # index, to-review, runner queue, counters

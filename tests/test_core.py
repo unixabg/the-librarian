@@ -205,3 +205,65 @@ class Voice(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FakeKiwix:
+    """Four books, Wikipedia last alphabetically, the Stack Exchange books full of loose matches."""
+    def __init__(self):
+        self.books_ = ["askubuntu", "diy", "serverfault", "wikipedia"]
+
+    def books(self):
+        return self.books_
+
+    def suggest(self, term, book, n=3):
+        if book == "wikipedia" and "lovelace" in term.lower():
+            return [("Ada Lovelace", "/content/wikipedia/Ada_Lovelace")]
+        return [(f"{book} thread {i} about {term}", f"/content/{book}/s{i}{term}") for i in range(n)]
+
+    def search(self, query, book, n=5):
+        return [(f"{book} answer {i}", f"/content/{book}/q{i}") for i in range(n)]
+
+    def passages(self, title, link):
+        text = ("Ada Lovelace was an English mathematician known for work on the analytical engine."
+                if "Ada_Lovelace" in link else "Someone mentioned Ada Lovelace in a comment about usernames.")
+        return [Passage(text, title, origin="kiwix", url=link, meta={"review_status": "external"})]
+
+
+class ManyBooks(unittest.TestCase):
+    def test_every_book_is_searched_and_named_titles_come_first(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            lib = make_librarian(tmp)
+            lib.kiwix = FakeKiwix()
+            links = lib._kiwix_links("Who was Ada Lovelace?", keywords("Who was Ada Lovelace?"), lib.kiwix.books())
+            self.assertEqual(links[0], ("Ada Lovelace", "/content/wikipedia/Ada_Lovelace"))
+            self.assertLessEqual(len(links), lib.cfg["kiwix_max_articles"])
+            self.assertEqual({l.split("/")[2] for _, l in links}, set(lib.kiwix.books()))
+            _, picked, _ = lib.retrieve_local("Who was Ada Lovelace?", lib.cfg["profiles"]["adult"])
+            self.assertEqual(picked[0].title, "Ada Lovelace")
+
+
+class Support(unittest.TestCase):
+    wiki = Passage("Ada Lovelace was an English mathematician and writer chiefly known for work on Charles "
+                   "Babbage's analytical engine. She is often considered the first computer programmer.", "Ada Lovelace")
+    comment = Passage("My samples were from the Academy Awards; next time I'll name Alan Turing and Ada Lovelace.",
+                      "Username conventions in a company")
+
+    def test_unrelated_citation_is_caught(self):
+        answer = ("She is credited with publishing the first algorithm intended to be processed by a machine, "
+                  "making her the world's first computer programmer [2].")
+        problems = verify.check(answer, [self.wiki, self.comment])
+        self.assertTrue(any(p.startswith(verify.UNSUPPORTED) for p in problems), problems)
+
+    def test_paraphrase_of_the_cited_source_passes(self):
+        answer = ("Lovelace, an English mathematician, worked on Babbage's analytical engine. [1] "
+                  "Many consider her the first computer programmer [1].")
+        self.assertEqual(verify.check(answer, [self.wiki, self.comment]), [])
+
+    def test_unsupported_answer_is_retried_then_flagged(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            lib = make_librarian(tmp)
+            lib.kiwix = FakeKiwix()
+            lib.local = FakeEngine("She invented the first algorithm for a machine and wrote programs for it [1].")
+            res = lib.ask("Who was Ada Lovelace?")
+            self.assertEqual(lib.local.calls, 2)   # one retry with the problem explained
+            self.assertTrue(any(w.startswith(verify.UNSUPPORTED) for w in res["warnings"]), res["warnings"])

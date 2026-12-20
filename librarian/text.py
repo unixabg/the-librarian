@@ -40,6 +40,18 @@ def proper_words(question):
     return {re.sub(r"'s$", "", w.lower()) for w in re.findall(r"(?<![.?!]\s)(?<!^)\b[A-Z][a-z]+", question)}
 
 
+def search_words(question):
+    """Content words in their original form, for search engines that do their own stemming
+    (Kiwix): 'process listening port', not 'proces listen port'."""
+    seen, out = set(), []
+    for w in words(question):
+        w = w.rstrip("'")
+        if w not in STOPWORDS and (len(w) >= 3 or w.isdigit()) and w not in seen:
+            seen.add(w)
+            out.append(w)
+    return out
+
+
 def keywords(question):
     """Content words of a question, de-duplicated, in order. Ordinary words are stemmed;
     capitalised words (names like 'Hastings') are kept whole so 'Hastings' never becomes 'hast'."""

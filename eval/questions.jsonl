@@ -2,6 +2,6 @@
 {"question": "What is photosynthesis?", "expect": ["light", "[1]"]}
 {"question": "Who wrote Hamlet?", "expect": ["Shakespeare"]}
 {"question": "When was the Battle of Hastings?", "expect": ["1066"]}
-{"question": "What does Strunk's Elements of Style say about needless words?", "expect": ["[1]"]}
+{"question": "What does Strunk's Elements of Style say about needless words?", "expect": ["needless", "["]}
 {"question": "Quote Elements of Style §6.116", "expect": ["Omit needless words"]}
 {"question": "How do I repair a lawnmower carburetor?", "profile": "private", "expect_status": "not-on-shelves"}
